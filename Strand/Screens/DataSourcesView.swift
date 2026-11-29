@@ -34,6 +34,8 @@ struct DataSourcesView: View {
     @State private var wearableImporting = false
     @State private var wearableSummary: String?
     @State private var wearableFailed = false
+    // Strava two-way sync (fork addition): the user's own Strava API app, OAuth, pull + upload.
+    @StateObject private var strava = StravaConnectModel()
     #if OURA_CLOUD_IMPORT
     // Oura history import (compiled in ONLY with OURA_CLOUD_IMPORT): a one-time, user-initiated,
     // foreground OAuth + backfill of the user's own history over the Oura API, as an alternative to
@@ -96,6 +98,7 @@ struct DataSourcesView: View {
                 xiaomiCard.staggeredAppear(index: 2)
                 nutritionCard.staggeredAppear(index: 3)
                 liftingCard.staggeredAppear(index: 4)
+                stravaCard.staggeredAppear(index: 5)
                 activityFileCard.staggeredAppear(index: 5)
                 wearableCard.staggeredAppear(index: 6)
                 #if OURA_CLOUD_IMPORT
@@ -292,6 +295,65 @@ struct DataSourcesView: View {
             if let s = wearableSummary {
                 Text(s).font(StrandFont.subhead)
                     .foregroundStyle(wearableFailed ? StrandPalette.statusWarning : StrandPalette.statusPositive)
+            }
+        }
+    }
+
+    // MARK: - Strava (fork addition)
+
+    /// Two-way Strava sync: bring-your-own Strava API app (keys in the Keychain), OAuth sign-in, then
+    /// pull activities in as workouts and (optionally) upload NOOP-recorded workouts with strap HR.
+    private var stravaCard: some View {
+        card(title: String(localized: "Strava"), icon: "figure.run.circle.fill",
+             tint: StrandPalette.accent,
+             subtitle: String(localized: "Two-way sync with your Strava account. Activities come in as workouts (with their heart rate, so they count toward Effort); NOOP workouts can be sent back with your strap's heart rate.")) {
+            VStack(alignment: .leading, spacing: 10) {
+                if !strava.isConfigured {
+                    Text("One-time setup: create a free API app at strava.com/settings/api. Set \"Authorization Callback Domain\" to localhost, then paste the Client ID and Client Secret here. They're stored in your Keychain only.")
+                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    TextField("Client ID", text: $strava.clientId)
+                        .textFieldStyle(.roundedBorder)
+                        #if os(iOS)
+                        .keyboardType(.numberPad)
+                        #endif
+                    SecureField("Client Secret", text: $strava.clientSecret)
+                        .textFieldStyle(.roundedBorder)
+                    Button { strava.saveCredentials() } label: { Label("Save keys", systemImage: "key.fill") }
+                        .buttonStyle(NoopButtonStyle(.primary))
+                } else if !strava.isConnected {
+                    Button { strava.connect(model: model) } label: {
+                        Label(strava.busy ? "Working…" : "Connect Strava", systemImage: "link")
+                    }
+                    .buttonStyle(NoopButtonStyle(.primary))
+                    .disabled(strava.busy)
+                    Button(role: .destructive) { strava.forgetCredentials() } label: { Text("Remove API keys") }
+                        .buttonStyle(NoopButtonStyle(.secondary))
+                } else {
+                    if let name = strava.tokens?.athleteName {
+                        Text("Connected as \(name)").font(StrandFont.subhead)
+                    }
+                    Toggle("Auto-upload new NOOP workouts", isOn: $strava.autoUpload)
+                        .disabled(strava.tokens?.canUpload != true)
+                    Text("Only workouts recorded after you switch this on are sent, so nothing old gets duplicated. Activities NOOP uploads are never imported back.")
+                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button { strava.syncNow(model: model) } label: {
+                            Label(strava.busy ? "Syncing…" : "Sync now", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .buttonStyle(NoopButtonStyle(.primary))
+                        Button(role: .destructive) { strava.disconnect() } label: { Label("Disconnect", systemImage: "xmark.circle") }
+                            .buttonStyle(NoopButtonStyle(.destructive))
+                    }
+                    .disabled(strava.busy)
+                }
+                if strava.busy { ProgressView().controlSize(.small) }
+                if let s = strava.status {
+                    Text(s).font(StrandFont.subhead)
+                        .foregroundStyle(strava.failed ? StrandPalette.statusWarning : StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

@@ -64,6 +64,10 @@ struct WorkoutDetailView: View {
     /// Drives the GPX/FIT export chooser for the recorded route.
     @State private var showRouteExport = false
 
+    /// Strava upload (fork addition): in-flight flag + the result line under the button.
+    @State private var stravaSending = false
+    @State private var stravaResult: String?
+
     /// Steps over the session window for an on-foot sport (#398): the count plus whether it came from the
     /// strap's own counter (MG/5.0) or the phone pedometer (fallback for WHOOP 4.0 / not-yet-synced / CSV
     /// import). nil = not an on-foot sport, or no step source had data for the window.
@@ -92,6 +96,7 @@ struct WorkoutDetailView: View {
             if let strain = row.strain {
                 effortCard(strain: strain)
             }
+            stravaSendCard
         }
         .toolbar {
             // A Done affordance for the sheet on both platforms (iOS gets the grabber too).
@@ -273,6 +278,40 @@ struct WorkoutDetailView: View {
                          caption: steps.map { $0.fromStrap ? String(localized: "strap")
                                                           : String(localized: "phone") },
                          accent: steps != nil ? StrandPalette.metricCyan : StrandPalette.textTertiary)
+            }
+        }
+    }
+
+    // MARK: - Strava (fork addition)
+
+    /// "Send to Strava": uploads this workout with the strap's measured HR (and route, if any) as a TCX.
+    /// Hidden unless Strava is connected, and for workouts that came FROM Strava.
+    @ViewBuilder private var stravaSendCard: some View {
+        if StravaKeychain.tokens != nil, !StravaSync.isStravaImport(notes: row.notes) {
+            let already = StravaPrefs.uploadedIds.contains(StravaSync.externalId(startTs: row.startTs, sport: row.sport))
+            VStack(alignment: .leading, spacing: 6) {
+                Button {
+                    stravaSending = true
+                    stravaResult = nil
+                    Task { @MainActor in
+                        do {
+                            try await StravaSyncEngine.uploadSingle(row: row, repo: repo)
+                            stravaResult = String(localized: "Sent to Strava.")
+                        } catch {
+                            stravaResult = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                        }
+                        stravaSending = false
+                    }
+                } label: {
+                    Label(stravaSending ? String(localized: "Sending…")
+                          : (already ? String(localized: "Send to Strava again") : String(localized: "Send to Strava")),
+                          systemImage: "paperplane.fill")
+                }
+                .buttonStyle(NoopButtonStyle(.secondary, fullWidth: true))
+                .disabled(stravaSending)
+                if let r = stravaResult {
+                    Text(r).font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                }
             }
         }
     }
