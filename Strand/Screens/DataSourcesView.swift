@@ -36,6 +36,9 @@ struct DataSourcesView: View {
     @State private var wearableFailed = false
     // Strava two-way sync (fork addition): the user's own Strava API app, OAuth, pull + upload.
     @StateObject private var strava = StravaConnectModel()
+    // intervals.icu (fork addition): API-key connection feeding the home screen's training cards.
+    @ObservedObject private var icu = IcuConnection.shared
+    @State private var icuKeyField = ""
     #if OURA_CLOUD_IMPORT
     // Oura history import (compiled in ONLY with OURA_CLOUD_IMPORT): a one-time, user-initiated,
     // foreground OAuth + backfill of the user's own history over the Oura API, as an alternative to
@@ -98,6 +101,7 @@ struct DataSourcesView: View {
                 xiaomiCard.staggeredAppear(index: 2)
                 nutritionCard.staggeredAppear(index: 3)
                 liftingCard.staggeredAppear(index: 4)
+                icuCard.staggeredAppear(index: 5)
                 stravaCard.staggeredAppear(index: 5)
                 activityFileCard.staggeredAppear(index: 5)
                 wearableCard.staggeredAppear(index: 6)
@@ -295,6 +299,52 @@ struct DataSourcesView: View {
             if let s = wearableSummary {
                 Text(s).font(StrandFont.subhead)
                     .foregroundStyle(wearableFailed ? StrandPalette.statusWarning : StrandPalette.statusPositive)
+            }
+        }
+    }
+
+    // MARK: - intervals.icu (fork addition)
+
+    /// intervals.icu: paste a personal API key; NOOP then reads fitness/form, this week's plan, the latest
+    /// ride's analysis and the next race for the home screen, and can write strap wellness back.
+    private var icuCard: some View {
+        card(title: String(localized: "intervals.icu"), icon: "chart.xyaxis.line",
+             tint: StrandPalette.accent,
+             subtitle: String(localized: "Ride analysis, fitness and form, and your training calendar from intervals.icu, shown on your home screen.")) {
+            VStack(alignment: .leading, spacing: 10) {
+                if !icu.isConnected {
+                    Text("Find your key at intervals.icu → Settings → Developer Settings → API Key. It's stored in your Keychain only.")
+                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    SecureField("API key", text: $icuKeyField)
+                        .textFieldStyle(.roundedBorder)
+                    Button {
+                        icu.connect(apiKey: icuKeyField, repo: repo)
+                        icuKeyField = ""
+                    } label: { Label("Connect", systemImage: "link") }
+                        .buttonStyle(NoopButtonStyle(.primary))
+                        .disabled(icuKeyField.trimmingCharacters(in: .whitespaces).isEmpty)
+                } else {
+                    Toggle("Send recovery, HRV, resting HR and sleep to intervals.icu", isOn: $icu.pushWellness)
+                    Text("Leave this off while the WHOOP connection in intervals.icu is still sending these. Turn it on when your WHOOP subscription ends.")
+                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button { icu.sync(repo: repo) } label: {
+                            Label(icu.busy ? "Syncing…" : "Sync now", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .buttonStyle(NoopButtonStyle(.primary))
+                        Button(role: .destructive) { icu.disconnect() } label: { Label("Disconnect", systemImage: "xmark.circle") }
+                            .buttonStyle(NoopButtonStyle(.destructive))
+                    }
+                    .disabled(icu.busy)
+                }
+                if icu.busy { ProgressView().controlSize(.small) }
+                if let s = icu.status {
+                    Text(s).font(StrandFont.subhead)
+                        .foregroundStyle(icu.failed ? StrandPalette.statusWarning : StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

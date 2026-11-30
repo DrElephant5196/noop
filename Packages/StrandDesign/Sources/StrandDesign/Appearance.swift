@@ -91,6 +91,7 @@ public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
     case mint        // the brand default (#1068 NoopVisualStyle.mint world)
     case whoopBlue   // the classic WHOOP link blue
     case ember       // fork: warm ember orange (pairs with the Strava sync)
+    case lime        // fork: Athlete OS lime (with purple labels)
     case custom      // a user-picked colour (hex stored separately)
 
     public var id: String { rawValue }
@@ -105,11 +106,12 @@ public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
         case .mint:      return String(localized: "Mint", bundle: .module)
         case .whoopBlue: return String(localized: "WHOOP Blue", bundle: .module)
         case .ember:     return String(localized: "Ember", bundle: .module)
+        case .lime:      return String(localized: "Lime", bundle: .module)
         case .custom:    return String(localized: "Custom", bundle: .module)
         }
     }
 
-    public static func resolve(_ raw: String) -> AccentColor { AccentColor(rawValue: raw) ?? .ember }
+    public static func resolve(_ raw: String) -> AccentColor { AccentColor(rawValue: raw) ?? .lime }
 
     /// The chrome accent. `.custom` resolves the stored hex at read time.
     public var accent: Color {
@@ -117,6 +119,7 @@ public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
         case .mint:      return NoopVisualStyle.mint
         case .whoopBlue: return Color(light: "#234F9E", dark: "#60A0E0")
         case .ember:     return Color(light: "#D9480F", dark: "#FF7A3D")
+        case .lime:      return StrandPalette.forkLime
         case .custom:    return Color(hex: StrandPalette.customAccentHex)
         }
     }
@@ -127,6 +130,7 @@ public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
         case .mint:      return NoopVisualStyle.mintGlow
         case .whoopBlue: return Color(light: "#3A6FC0", dark: "#8FBEEC")
         case .ember:     return Color(light: "#F76707", dark: "#FFA06E")
+        case .lime:      return Color(light: "#7F9400", dark: "#DCEF5A")
         case .custom:    return AccentColor.lighten(StrandPalette.customAccentHex)
         }
     }
@@ -138,6 +142,7 @@ public enum AccentColor: String, CaseIterable, Identifiable, Sendable {
         case .mint:      return NoopVisualStyle.mintDeep.opacity(0.18)
         case .whoopBlue: return Color(light: "#234F9E", dark: "#60A0E0").opacity(0.18)
         case .ember:     return Color(light: "#D9480F", dark: "#FF7A3D").opacity(0.18)
+        case .lime:      return StrandPalette.forkLime.opacity(0.18)
         case .custom:    return Color(hex: StrandPalette.customAccentHex).opacity(0.18)
         }
     }
@@ -176,7 +181,8 @@ public enum ThemePreset: String, CaseIterable, Identifiable, Sendable {
     case classic    // WHOOP-blue accent, Classic throwback charts, backdrop on, solid
     case midnight   // mint accent, Titanium charts, backdrop OFF (plain canvas), solid
     case frosted    // mint accent, Titanium charts, backdrop on, translucent cards
-    case ember      // fork default: ember accent, Titanium charts, backdrop on, solid cards
+    case ember      // fork: ember accent, Titanium charts, backdrop on, solid cards
+    case athlete    // fork default: Athlete OS lime accent, Titanium charts, plain dark canvas, solid cards
     case custom     // sentinel: the live combination matches no preset
 
     public var id: String { rawValue }
@@ -189,6 +195,7 @@ public enum ThemePreset: String, CaseIterable, Identifiable, Sendable {
         case .midnight: return String(localized: "Midnight", bundle: .module)
         case .frosted:  return String(localized: "Frosted", bundle: .module)
         case .ember:    return String(localized: "Ember", bundle: .module)
+        case .athlete:  return String(localized: "Athlete", bundle: .module)
         case .custom:   return String(localized: "Custom", bundle: .module)
         }
     }
@@ -211,6 +218,7 @@ public enum ThemePreset: String, CaseIterable, Identifiable, Sendable {
         case .midnight: return Recipe(accent: .mint,      chart: .titanium, backdrop: false, cardOpacity: 100)
         case .frosted:  return Recipe(accent: .mint,      chart: .titanium, backdrop: true,  cardOpacity: 85)
         case .ember:    return Recipe(accent: .ember,     chart: .titanium, backdrop: true,  cardOpacity: 100)
+        case .athlete:  return Recipe(accent: .lime,      chart: .titanium, backdrop: false, cardOpacity: 100)
         case .custom:   return nil
         }
     }

@@ -369,6 +369,8 @@ struct LiquidTodayView: View {
                         case .hero:
                             heroCard
                             if chargeLegacyRRGap { ChargeLegacyRRGapNote() }
+                            // Fork (design A): intervals.icu race countdown, week, last ride and fitness.
+                            if selectedDayOffset == 0 { IcuTrainingDeck() }
                         case .liveSession: if liveSessionsBeta { liveSessionStartRow }
                         case .synthesis: synthesisSection
                         case .keyMetrics: keyMetricsSection
@@ -696,44 +698,71 @@ struct LiquidTodayView: View {
     }
 
     private var heroCard: some View {
-        HStack(alignment: .top, spacing: 4) {
-            // #543 carry: an unscored today shows the last scored night's REAL Charge (labelled as prior by
-            // the state pill) rather than an empty vessel, matching the classic Today, the widget/watch/Live
-            // Activity (`Repository.widgetAnchor`) and Android. Effort deliberately does NOT carry — it is
-            // today's own accumulation, so yesterday's number would be a false statement, not a stale one.
-            HeroScoreCell(label: String(localized: "Charge"), score: chargeDisplay.pct,
-                          tint: chargeDisplay.pct.map { StrandPalette.recoveryColor($0) } ?? StrandPalette.chargeColor,
-                          animated: dataLoaded, onGuide: { guideSection = .charge },
-                          detailRoute: .metric(HeroRingMetric.charge))
-            // #45: the hero Effort must honour the user's Effort scale like every other Effort read-out.
-            // Show the value on the chosen scale (0–100 or WHOOP 0–21) with the matching vessel max, and
-            // one decimal on the compressed 0–21 axis to match the app-wide `effortDisplay` convention
-            // (12.6, not a rounded "13"); the 0–100 hero stays a whole number as before.
-            HeroScoreCell(label: String(localized: "Effort"),
-                          score: effortStrain(displayDay).map { UnitFormatter.effortValue($0, scale: effortScale) },
-                          tint: StrandPalette.effortColor, animated: dataLoaded,
-                          onGuide: { guideSection = .effort },
-                          maxValue: effortScale == .whoop ? 21 : 100,
-                          decimals: effortScale == .whoop ? 1 : 0,
-                          detailRoute: .metric(HeroRingMetric.effort))
-            HeroScoreCell(label: String(localized: "Rest"), score: restScore, tint: StrandPalette.restColor,
-                          animated: dataLoaded, onGuide: { guideSection = .rest },
-                          detailRoute: .metric(HeroRingMetric.rest))
-                .overlay(alignment: .top) {
-                    if let sourceLabel = heroSourceLabel {
-                        SourceBadge("\(sourceLabel)", tint: StrandPalette.textSecondary)
-                            // Match the badge's trailing edge to the Rest vessel and centre it on the card border.
-                            .fixedSize()
-                            .frame(width: HeroScoreCell.vesselDiameter, alignment: .trailing)
-                            .offset(y: -(NoopMetrics.space4 + NoopMetrics.sourceBadgeHeight / 2))
-                            .allowsHitTesting(false)
-                            .accessibilityLabel(Text("Source: \(sourceLabel)"))
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+            // Fork (design A): the readiness call leads the card, Athlete-OS style.
+            if selectedDayOffset == 0, let call = readinessCall {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("TODAY'S READINESS")
+                        .font(StrandFont.overline).tracking(1.6)
+                        .foregroundStyle(StrandPalette.forkPurple)
+                    HStack(spacing: 8) {
+                        Image(systemName: call.icon).font(.system(size: 22, weight: .heavy))
+                        Text(call.word).font(StrandFont.number(34, weight: .heavy))
                     }
+                    .foregroundStyle(call.tint)
+                    .accessibilityElement(children: .combine)
+                    Text(readiness.summary)
+                        .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(.horizontal, NoopMetrics.space2)
+            }
+            HStack(alignment: .top, spacing: 4) {
+                // Fork: WHOOP order (Sleep · Recovery · Strain) and names. The guides/detail routes keep
+                // their internal rest/charge/effort keys.
+                HeroScoreCell(label: String(localized: "Sleep"), score: restScore, tint: StrandPalette.restColor,
+                              animated: dataLoaded, onGuide: { guideSection = .rest },
+                              detailRoute: .metric(HeroRingMetric.rest))
+                // #543 carry: an unscored today shows the last scored night's REAL Charge (labelled as prior by
+                // the state pill) rather than an empty vessel. Effort deliberately does NOT carry.
+                HeroScoreCell(label: String(localized: "Recovery"), score: chargeDisplay.pct,
+                              tint: chargeDisplay.pct.map { StrandPalette.recoveryColor($0) } ?? StrandPalette.chargeColor,
+                              animated: dataLoaded, onGuide: { guideSection = .charge },
+                              detailRoute: .metric(HeroRingMetric.charge))
+                // #45: honour the user's Effort scale (0–100 or WHOOP 0–21, one decimal on 0–21).
+                HeroScoreCell(label: String(localized: "Strain"),
+                              score: effortStrain(displayDay).map { UnitFormatter.effortValue($0, scale: effortScale) },
+                              tint: StrandPalette.effortColor, animated: dataLoaded,
+                              onGuide: { guideSection = .effort },
+                              maxValue: effortScale == .whoop ? 21 : 100,
+                              decimals: effortScale == .whoop ? 1 : 0,
+                              detailRoute: .metric(HeroRingMetric.effort))
+                    .overlay(alignment: .top) {
+                        if let sourceLabel = heroSourceLabel {
+                            SourceBadge("\(sourceLabel)", tint: StrandPalette.textSecondary)
+                                .fixedSize()
+                                .frame(width: HeroScoreCell.vesselDiameter, alignment: .trailing)
+                                .offset(y: -(NoopMetrics.space4 + NoopMetrics.sourceBadgeHeight / 2))
+                                .allowsHitTesting(false)
+                                .accessibilityLabel(Text("Source: \(sourceLabel)"))
+                        }
+                    }
+            }
         }
         .padding(.vertical, NoopMetrics.space4)
         .padding(.horizontal, NoopMetrics.space3)
         .background(NoopPanelSurface(cornerRadius: 26, elevated: true, surfaceOpacity: cardOpacity))
+    }
+
+    /// Fork (design A): the big readiness call. nil while there isn't enough history to make one.
+    private var readinessCall: (word: String, icon: String, tint: Color)? {
+        switch readiness.level {
+        case .primed:       return (String(localized: "GO HARD"), "triangle.fill", StrandPalette.forkLime)
+        case .balanced:     return (String(localized: "GO STEADY"), "circle.fill", StrandPalette.forkLime)
+        case .strained:     return (String(localized: "GO EASY"), "minus.circle.fill", StrandPalette.statusWarning)
+        case .rundown:      return (String(localized: "REST DAY"), "moon.fill", StrandPalette.statusWarning)
+        case .insufficient: return nil
+        }
     }
 
     // MARK: - Heart rate
@@ -1953,7 +1982,7 @@ struct LiquidTodayView: View {
         switch readiness.level {
         case .primed: return String(localized: "Push")
         case .balanced: return String(localized: "Maintain")
-        case .strained, .rundown: return String(localized: "Rest")
+        case .strained, .rundown: return String(localized: "Rest day")
         case .insufficient: return nil
         }
     }

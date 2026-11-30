@@ -1,12 +1,29 @@
-# This fork: Strava sync + Ember theme
+# This fork: Strava sync, intervals.icu and the Athlete home screen
 
-This fork adds two things to NOOP:
+This fork adds these things to NOOP:
 
 1. **Strava two-way sync**: your Strava activities come into NOOP as workouts, with their heart rate, so
    they count toward Effort. Workouts NOOP records with your strap can be uploaded to Strava, with the
    strap's heart rate and the GPS route if there is one.
-2. **Ember theme**: a warm orange accent, now the default. Switch it in **Settings → Appearance →
-   Preset** (Mint, Ocean, Classic, Midnight, Frosted and Ember are all still there).
+2. **intervals.icu**: ride analysis, fitness and form, your weekly plan and next race on the home screen,
+   plus (optionally) your daily recovery, HRV, resting HR and sleep written back to intervals.icu.
+3. **Athlete home screen and theme**: lime and purple on a dark background, a big GO HARD / GO STEADY /
+   GO EASY / REST DAY call, and the scores named **Sleep · Recovery · Strain** with Strain on the 0–21
+   scale. Other looks are under **Settings → Appearance → Preset** (Ember, Mint, Ocean and more).
+
+## intervals.icu
+
+1. On intervals.icu, open **Settings → Developer Settings** and copy your **API key**.
+2. In NOOP, open **Data Sources → intervals.icu**, paste it and tap **Connect**.
+3. NOOP refreshes when you open the app (at most every 15 minutes) or when you tap **Sync now**.
+
+Only activities that reach intervals.icu directly (Wahoo, MyWhoosh, Garmin, Zwift, uploads) can be read.
+Activities that arrived through Strava come back empty because of Strava's API terms; the status line
+says how many.
+
+**Send recovery, HRV, resting HR and sleep to intervals.icu** is off by default. Leave it off while
+intervals.icu's own WHOOP connection is still sending those values, and switch it on once your WHOOP
+subscription ends.
 
 ## 1. Create your Strava API app (one time, about 2 minutes)
 

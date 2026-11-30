@@ -127,7 +127,13 @@ public enum StrandPalette {
     // user-themed — the recovery/strain/sleep DATA worlds follow `chartStyle`, never this.
     /// The user's chrome-accent choice. Set from `@AppStorage(AccentColor.storageKey)` at the app root
     /// via `.noopAccent(...)`; the four accessors below branch on it. Default mint.
-    public static var accentChoice: AccentColor = .ember
+    public static var accentChoice: AccentColor = .lime
+
+    // Fork: the Athlete OS pair. Lime marks the thing to act on; purple labels and groups.
+    // Light-mode variants are darkened so they stay legible on a white canvas.
+    public static let forkLime   = Color(light: "#6E8000", dark: "#C8E11E")
+    public static let forkPurple = Color(light: "#7A2FC0", dark: "#B98AE8")
+    public static let forkPurpleFill = Color(light: "#8B3FD1", dark: "#8B3FD1")
     /// The custom accent's hex, used only when `accentChoice == .custom`. Set alongside `accentChoice`.
     public static var customAccentHex: String = AccentColor.defaultCustomHex
     public static var accent: Color { accentChoice.accent }

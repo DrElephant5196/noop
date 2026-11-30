@@ -5,6 +5,7 @@ import UserNotifications
 @main
 struct StrandApp: App {
     init() {
+        ForkDefaults.register()   // fork: Strain on 0–21 by default
         // #1008: pin the pre-change Overnight-only default for existing installs before
         // anything reads it. Idempotent; a no-op on fresh installs and after the first launch.
         PuffinExperiment.migrateContinuousHrvOvernightDefault()
@@ -40,7 +41,7 @@ struct StrandApp: App {
     /// Chart data-colour style (Titanium / Classic throwback). Re-colours gauges + charts.
     @AppStorage(ChartStyle.storageKey) private var chartStyleRaw = ChartStyle.titanium.rawValue
     /// Chrome accent colour (mint / WHOOP blue / custom). Chrome only — never the data colour worlds.
-    @AppStorage(AccentColor.storageKey) private var accentRaw = AccentColor.ember.rawValue
+    @AppStorage(AccentColor.storageKey) private var accentRaw = AccentColor.lime.rawValue
     @AppStorage(AccentColor.customHexKey) private var accentCustomHex = AccentColor.defaultCustomHex
 
     var body: some Scene {
@@ -80,6 +81,7 @@ struct StrandApp: App {
                     if phase == .active {
                         model.ble.requestSync(.foreground)
                         StravaAutoSync.kick(model: model)   // fork: throttled Strava two-way sync
+                        IcuConnection.shared.autoSync(repo: model.repo)   // fork: intervals.icu snapshot
                     }
                 }
         }
